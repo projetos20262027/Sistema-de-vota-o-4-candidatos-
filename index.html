@@ -1,0 +1,1055 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Sistema de Votação Interativo</title>
+  <style>
+    :root {
+      --bg: #f4f6f8; --card-bg: #fff; --text: #1a1a1a; --accent: #007bff;
+      --yt-bg: #0f0f0f; --yt-text: #fff; --yt-accent: #ff0000;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      height: 100vh; height: 100dvh; width: 100vw; overflow: hidden;
+      font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text);
+    }
+    #app {
+      height: 100%; display: flex; flex-direction: column;
+      transition: background 0.4s ease, color 0.4s ease;
+    }
+    header {
+      flex: 0 0 auto; padding: 5px 10px; display: flex; justify-content: space-between; align-items: center;
+      background: rgba(255,255,255,0.95); border-bottom: 1px solid #ddd; z-index: 10;
+    }
+    header h1 { font-size: clamp(0.7rem, 3vw, 1.1rem); display: flex; align-items: center; gap: 5px; }
+    .header-btns { display: flex; gap: 5px; }
+    .btn {
+      padding: 4px 8px; border: none; border-radius: 5px; cursor: pointer;
+      font-size: clamp(0.5rem, 2vw, 0.75rem); font-weight: 600; transition: 0.2s;
+    }
+    .btn-yt { background: #ff0000; color: #fff; }
+    .btn-yt:hover { background: #cc0000; }
+    .btn-reset { background: #6c757d; color: #fff; }
+    .btn-export { background: #28a745; color: #fff; }
+    .live-badge { display: none; background: #ff0000; color: #fff; padding: 1px 5px; border-radius: 3px; font-size: 0.65rem; font-weight: bold; margin-left: 5px; animation: pulse 1.5s infinite; }
+
+    main {
+      flex: 1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; padding: 5px; overflow: hidden;
+    }
+    .candidate-card {
+      background: var(--card-bg); border-radius: 8px; padding: 4px;
+      display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.08); transition: transform 0.3s, border 0.3s; position: relative;
+    }
+    .candidate-card.leader { border: 2px solid gold; background: #fffdf0; }
+    .leader-crown { position: absolute; top: 3px; right: 3px; font-size: 1.1rem; display: none; }
+    .candidate-card.leader .leader-crown { display: block; }
+
+    .photo-box {
+      width: 100%; aspect-ratio: 1; background: #e9ecef; border-radius: 5px;
+      display: flex; align-items: center; justify-content: center; cursor: pointer;
+      overflow: hidden; margin-bottom: 2px;
+    }
+    .photo-box img { width: 100%; height: 100%; object-fit: cover; display: none; }
+    .photo-box span { font-size: clamp(0.4rem, 1.6vw, 0.6rem); text-align: center; color: #666; pointer-events: none; }
+    .photo-input { display: none; }
+
+    .edit-field {
+      width: 90%; text-align: center; border: 1px dashed transparent; background: transparent;
+      font-weight: 600; padding: 2px; border-radius: 3px; margin: 1px 0;
+    }
+    .edit-field:focus { border-color: var(--accent); outline: none; background: rgba(0,0,0,0.03); }
+    .edit-name { font-size: clamp(0.5rem, 2vw, 0.75rem); }
+    .edit-gift { font-size: clamp(0.4rem, 1.5vw, 0.6rem); color: #555; }
+
+    .c-votes { font-size: clamp(1rem, 4vw, 1.7rem); font-weight: 800; color: var(--accent); line-height: 1; margin: 1px 0; }
+    .c-pct { font-size: clamp(0.4rem, 1.5vw, 0.6rem); color: #666; }
+
+    .btn-gift {
+      width: 95%; background: #e63946; color: #fff; padding: 3px 4px; border-radius: 4px; border: none;
+      font-size: clamp(0.4rem, 1.5vw, 0.6rem); font-weight: 600; margin-top: 2px;
+    }
+    .actions { display: flex; gap: 3px; width: 100%; justify-content: center; margin-top: 2px; }
+    .btn-ctrl { flex: 1; font-size: clamp(0.4rem, 1.5vw, 0.55rem); padding: 3px 0; border: none; border-radius: 3px; cursor: pointer; }
+    .btn-vote { background: var(--accent); color: #fff; }
+    .btn-undo { background: #ffc107; color: #000; }
+
+    footer {
+      flex: 0 0 auto; background: #222; color: #fff; padding: 4px 6px;
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; text-align: center;
+      font-size: clamp(0.5rem, 2vw, 0.8rem); border-top: 1px solid #444;
+    }
+    .stat-box { display: flex; flex-direction: column; }
+    .stat-label { font-size: 0.7em; opacity: 0.8; }
+    .stat-value { font-weight: bold; font-size: 1.1em; }
+
+    /* MODO YOUTUBE */
+    .youtube-mode #app { background: var(--yt-bg); color: var(--yt-text); }
+    .youtube-mode header { background: transparent; border: none; padding: 8px 15px; }
+    .youtube-mode .btn-yt { display: none; }
+    .youtube-mode .live-badge { display: inline-block; }
+    .youtube-mode .candidate-card { background: #151515; border: 1px solid #333; justify-content: center; }
+    .youtube-mode .photo-box, .youtube-mode .edit-field, .youtube-mode .actions { display: none; }
+    .youtube-mode .c-votes { font-size: clamp(2rem, 9vw, 4.5rem); color: #fff; }
+    .youtube-mode .c-pct { font-size: clamp(0.7rem, 2.5vw, 1.2rem); color: #aaa; margin-top: 5px; }
+    .youtube-mode .candidate-name-display { display: block; font-size: clamp(0.9rem, 3.5vw, 1.8rem); font-weight: bold; margin-bottom: 5px; text-align: center; }
+    .youtube-mode .leader-crown { top: 8px; right: 8px; font-size: 2rem; }
+    .youtube-mode footer { background: #000; border-top: 3px solid var(--yt-accent); padding: 8px; }
+    .youtube-mode .stat-value { font-size: 1.2em; }
+
+    /* ANIMAÇÃO DE VIRADA */
+    .flip-transition { animation: flipPage 0.5s cubic-bezier(0.4, 0, 0.2, 1); }
+    @keyframes flipPage {
+      0% { transform: perspective(1200px) rotateY(0); }
+      50% { transform: perspective(1200px) rotateY(85deg); opacity: 0.5; }
+      100% { transform: perspective(1200px) rotateY(0); opacity: 1; }
+    }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+    @media (max-width: 600px) {
+      main { grid-template-columns: repeat(2, 1fr); }
+      header { padding: 4px 6px; }
+      .header-btns .btn { padding: 3px 5px; font-size: 0.6rem; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <header>
+      <h1>🗳️ Votação <span class="live-badge">AO VIVO</span></h1>
+      <div class="header-btns">
+        <button class="btn btn-yt" id="btnYt">📺 YouTube</button>
+        <button class="btn btn-reset" id="btnReset">🗑️ Zerar</button>
+        <button class="btn btn-export" id="btnExport">📊 Exportar</button>
+      </div>
+    </header>
+    <main id="candidatesGrid"></main>
+    <footer id="statsBar">
+      <div class="stat-box"><span class="stat-label">Total</span><span class="stat-value" id="totalVotes">0</span></div>
+      <div class="stat-box"><span class="stat-label">Diferença</span><span class="stat-value" id="voteDiff">0 votos</span></div>
+      <div class="stat-box"><span class="stat-label">Diferença %</span><span class="stat-value" id="diffPct">0%</span></div>
+    </footer>
+  </div>
+
+  <script>
+    const candidates = [
+      { id: 1, name: 'Candidato 1', gift: 'Rosa Vermelha', votes: 0 },
+      { id: 2, name: 'Candidato 2', gift: 'Rosa Branca', votes: 0 },
+      { id: 3, name: 'Candidato 3', gift: 'Orquídea', votes: 0 },
+      { id: 4, name: 'Candidato 4', gift: 'Tulipa', votes: 0 }
+    ];
+    let isYouTubeMode = false;
+    const grid = document.getElementById('candidatesGrid');
+    const app = document.getElementById('app');
+
+    function init() {
+      grid.innerHTML = '';
+      candidates.forEach(c => {
+        const card = document.createElement('div');
+        card.className = 'candidate-card';
+        card.id = `card-${c.id}`;
+        card.innerHTML = `
+          <div class="leader-crown">👑</div>
+          <div class="photo-box" onclick="document.getElementById('file-${c.id}').click()">
+            <img id="img-${c.id}" src="" alt="${c.name}">
+            <span id="span-${c.id}">📷 Foto</span>
+            <input type="file" id="file-${c.id}" class="photo-input" accept="image/*" onchange="handlePhoto(${c.id}, this)">
+          </div>
+          <input type="text" class="edit-field edit-name" value="${c.name}" oninput="syncData(${c.id}, 'name', this.value)">
+          <div class="c-votes" id="votes-${c.id}">0</div>
+          <div class="c-pct" id="pct-${c.id}">0%</div>
+          <input type="text" class="edit-field edit-gift" value="${c.gift}" oninput="syncData(${c.id}, 'gift', this.value)">
+          <button class="btn-gift" id="btn-gift-${c.id}" onclick="addVote(${c.id}, 10)">🎁 ${c.gift} (+10)</button>
+          <div class="actions">
+            <button class="btn-ctrl btn-vote" onclick="addVote(${c.id}, 1)">✅ +1</button>
+            <button class="btn-ctrl btn-undo" onclick="undoVote(${c.id})">↩️ -1</button>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+      updateUI();
+    }
+
+    function syncData(id, field, value) {
+      candidates[id-1][field] = value;
+      if (field === 'gift') {
+        document.getElementById(`btn-gift-${id}`).innerHTML = `🎁 ${value} (+10)`;
+      }
+    }
+
+    function handlePhoto(id, input) {
+      const file = input.files[0];
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = e => {
+          const img = document.getElementById(`img-${id}`);
+          img.src = e.target.result; img.style.display = 'block';
+          document.getElementById(`span-${id}`).style.display = 'none';
+        };
+        reader.readAsDataURL(file);
+      }
+    }
+
+    function addVote(id, amount) {
+      candidates[id-1].votes += amount;
+      updateUI();
+    }
+
+    function undoVote(id) {
+      if (candidates[id-1].votes > 0) {
+        candidates[id-1].votes -= 1;
+        updateUI();
+      }
+    }
+
+    function updateUI() {
+      const total = candidates.reduce((sum, c) => sum + c.votes, 0);
+      let maxVotes = 0;
+      let leaders = [];
+
+      candidates.forEach(c => {
+        if (c.votes > maxVotes) { maxVotes = c.votes; leaders = [c.id]; }
+        else if (c.votes === maxVotes && maxVotes > 0) { leaders.push(c.id); }
+        
+        document.getElementById(`votes-${c.id}`).textContent = c.votes;
+        const pct = total > 0 ? ((c.votes / total) * 100).toFixed(1) : 0;
+        document.getElementById(`pct-${c.id}`).textContent = `${pct}%`;
+        document.getElementById(`card-${c.id}`).classList.toggle('leader', leaders.includes(c.id));
+      });
+
+      document.getElementById('totalVotes').textContent = total;
+      const sorted = [...candidates].sort((a, b) => b.votes - a.votes);
+      const diff = sorted[0].votes - (sorted[1]?.votes || 0);
+      const diffPct = total > 0 ? ((diff / total) * 100).toFixed(1) : 0;
+      document.getElementById('voteDiff').textContent = `${diff} votos`;
+      document.getElementById('diffPct').textContent = `${diffPct}%`;
+    }
+
+    document.getElementById('btnYt').addEventListener('click', () => {
+      isYouTubeMode = !isYouTubeMode;
+      document.body.classList.toggle('youtube-mode', isYouTubeMode);
+      app.classList.add('flip-transition');
+      setTimeout(() => app.classList.remove('flip-transition'), 500);
+      
+      // Mostrar nomes no modo YouTube
+      document.querySelectorAll('.candidate-card').forEach((card, i) => {
+        let label = card.querySelector('.candidate-name-display');
+        if (!label) {
+          label = document.createElement('div');
+          label.className = 'candidate-name-display';
+          card.insertBefore(label, card.querySelector('.c-votes'));
+        }
+        label.textContent = candidates[i].name;
+        label.style.display = isYouTubeMode ? 'block' : 'none';
+      });
+    });
+
+    document.getElementById('btnReset').addEventListener('click', () => {
+      if (confirm('Zerar todos os votos? Esta ação não pode ser desfeita.')) {
+        candidates.forEach(c => c.votes = 0);
+        updateUI();
+      }
+    });
+
+    document.getElementById('btnExport').addEventListener('click', () => {
+      const total = candidates.reduce((s, c) => s + c.votes, 0);
+      let csv = 'Candidato,Presente,Votos,Percentual\n';
+      candidates.forEach(c => {
+        const pct = total > 0 ? ((c.votes/total)*100).toFixed(2) : 0;
+        csv += `"${c.name}","${c.gift}",${c.votes},${pct}%\n`;
+      });
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = `votacao_${new Date().toISOString().slice(0,10)}.csv`;
+      link.click();
+    });
+
+    init();
+  </script>
+</body>
+</html>    }
+
+        .tp-guide {
+            position: absolute;
+            top: 42%;
+            left: 8%;
+            right: 8%;
+            height: 2px;
+            background: rgba(59,130,246,0.4);
+            z-index: 56;
+            pointer-events: none;
+        }
+
+        /* Recording Controls */
+        .rec-bottom {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            padding: 20px 24px 36px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 16px;
+            background: linear-gradient(to top, rgba(0,0,0,0.85), transparent);
+            z-index: 60;
+        }
+
+        .rec-ctrl-btn {
+            width: 48px;
+            height: 48px;
+            border-radius: 14px;
+            border: 1px solid var(--border);
+            background: var(--surface);
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.2s;
+            backdrop-filter: blur(10px);
+        }
+
+        .rec-ctrl-btn:hover { background: var(--surface-hover); border-color: var(--accent); }
+        .rec-ctrl-btn svg { width: 22px; height: 22px; fill: currentColor; }
+
+        .rec-ctrl-btn.stop-btn {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background: var(--red);
+            border-color: var(--red);
+        }
+
+        .rec-ctrl-btn.stop-btn:hover { background: #dc2626; border-color: #dc2626; }
+
+        .rec-ctrl-btn.rewind-btn {
+            background: rgba(59,130,246,0.3);
+            border-color: var(--accent);
+        }
+
+        .rec-ctrl-btn.rewind-btn:hover { background: rgba(59,130,246,0.5); }
+
+        .speed-display {
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--accent-bright);
+            min-width: 40px;
+            text-align: center;
+            padding: 6px 0;
+        }
+
+        .tp-toggle-label {
+            font-size: 11px;
+            color: var(--text-dim);
+            text-align: center;
+            margin-top: 2px;
+        }
+
+        /* Progress bar */
+        .tp-progress {
+            position: absolute;
+            bottom: 110px;
+            left: 10%;
+            right: 10%;
+            height: 3px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 2px;
+            z-index: 60;
+            overflow: hidden;
+        }
+
+        .tp-progress-fill {
+            height: 100%;
+            background: var(--accent);
+            border-radius: 2px;
+            width: 0%;
+            transition: width 0.1s linear;
+        }
+
+        /* Recordings Gallery */
+        #gallerySection {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            z-index: 30;
+            max-height: 40vh;
+            overflow-y: auto;
+            padding: 16px 24px 24px;
+            background: linear-gradient(to top, rgba(0,0,0,0.95) 60%, transparent);
+            display: none;
+        }
+
+        #gallerySection.active { display: block; }
+
+        .gallery-title {
+            font-size: 13px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-dim);
+            margin-bottom: 12px;
+        }
+
+        .gallery-list {
+            display: flex;
+            gap: 12px;
+            overflow-x: auto;
+            padding-bottom: 8px;
+        }
+
+        .gallery-item {
+            flex-shrink: 0;
+            width: 200px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            overflow: hidden;
+            transition: border-color 0.2s;
+        }
+
+        .gallery-item:hover { border-color: var(--accent); }
+
+        .gallery-item video {
+            width: 100%;
+            height: 112px;
+            object-fit: cover;
+            background: #000;
+            display: block;
+        }
+
+        .gallery-item-info {
+            padding: 10px 12px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .gallery-item-info span {
+            font-size: 12px;
+            font-weight: 500;
+        }
+
+        .gallery-dl-btn {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            border: none;
+            background: var(--accent);
+            color: white;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.2s;
+        }
+
+        .gallery-dl-btn:hover { background: var(--accent-bright); }
+        .gallery-dl-btn svg { width: 16px; height: 16px; fill: currentColor; }
+
+        /* Toast */
+        #toast {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%) translateY(20px);
+            padding: 12px 24px;
+            background: rgba(30,30,40,0.95);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            color: white;
+            font-size: 14px;
+            font-weight: 500;
+            z-index: 200;
+            opacity: 0;
+            transition: all 0.3s;
+            pointer-events: none;
+            backdrop-filter: blur(10px);
+        }
+
+        #toast.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        /* Camera off state */
+        .no-camera-msg {
+            position: fixed;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 5;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .no-camera-msg svg { width: 48px; height: 48px; fill: var(--text-dim); }
+        .no-camera-msg p { color: var(--text-dim); font-size: 14px; }
+
+        @media (max-width: 768px) {
+            .perm-title { font-size: 22px; }
+            .perm-icon { width: 90px; height: 90px; }
+            .perm-icon svg { width: 40px; height: 40px; }
+            .panel-footer { gap: 8px; }
+            .ctrl-group { padding: 4px 8px; }
+            .record-btn { padding: 10px 20px; font-size: 14px; }
+            .countdown-num { font-size: 120px; }
+            .tp-scroll-content p { font-size: inherit; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Permission Screen -->
+    <div id="permissionScreen">
+        <div class="perm-icon">
+            <svg viewBox="0 0 24 24"><path d="M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z"/></svg>
+        </div>
+        <div class="perm-title">Acesso à Câmera</div>
+        <div class="perm-subtitle">
+            O Teleprompter Studio precisa acessar sua câmera para gravar seus vídeos com teleprompter integrado.
+        </div>
+        <button class="perm-btn" onclick="requestCamera()">Permitir Acesso</button>
+        <div class="perm-error" id="permError"></div>
+    </div>
+
+    <!-- Main App -->
+    <div id="mainApp">
+        <div id="cameraBg">
+            <video id="mainCameraVideo" autoplay muted playsinline></video>
+            <div class="no-camera-msg" id="noCameraMsg" style="display:none;">
+                <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>
+                <p>Câmera não disponível</p>
+            </div>
+        </div>
+        <div class="camera-overlay"></div>
+
+        <div class="top-bar">
+            <div class="brand">Teleprompter <span>Studio</span></div>
+            <div class="res-badge" id="resBadge">Carregando...</div>
+        </div>
+
+        <!-- Text Panel -->
+        <div id="textPanel" class="collapsed">
+            <div class="panel-handle" onclick="togglePanel()"></div>
+            <div class="panel-header">
+                <span class="panel-title">Roteiro</span>
+                <span class="char-count" id="charCount">0 caracteres</span>
+            </div>
+            <div class="text-input-wrap">
+                <textarea id="scriptInput" placeholder="Cole ou digite seu roteiro aqui...&#10;&#10;Sem limite de caracteres — escreva livremente.&#10;O texto aparecerá no teleprompter durante a gravação."></textarea>
+            </div>
+            <div class="panel-footer">
+                <div class="ctrl-group">
+                    <span class="ctrl-label">Vel.</span>
+                    <button class="ctrl-btn" onclick="adjustSpeed(-1)">−</button>
+                    <span class="ctrl-val" id="speedVal">5</span>
+                    <button class="ctrl-btn" onclick="adjustSpeed(1)">+</button>
+                </div>
+                <div class="ctrl-group">
+                    <span class="ctrl-label">Fonte</span>
+                    <button class="ctrl-btn" onclick="adjustFont(-2)">−</button>
+                    <span class="ctrl-val" id="fontVal">32</span>
+                    <button class="ctrl-btn" onclick="adjustFont(2)">+</button>
+                </div>
+                <button class="record-btn idle" id="recordBtn" onclick="startCountdown()">
+                    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></svg>
+                    Gravar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Countdown Overlay -->
+    <div id="countdownOverlay">
+        <div class="countdown-num" id="countdownNum">5</div>
+        <div class="countdown-text">Preparando gravação...</div>
+    </div>
+
+    <!-- Recording Screen -->
+    <div id="recordingScreen">
+        <video id="recVideo" autoplay muted playsinline style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1);"></video>
+
+        <div class="tp-fade-top"></div>
+        <div class="tp-fade-bottom"></div>
+        <div class="tp-guide"></div>
+
+        <div class="tp-area">
+            <div class="tp-scroll-box">
+                <div class="tp-scroll-content" id="tpScrollContent"></div>
+            </div>
+        </div>
+
+        <div class="tp-progress" id="tpProgressWrap">
+            <div class="tp-progress-fill" id="tpProgressFill"></div>
+        </div>
+
+        <div class="rec-top-bar">
+            <div class="rec-indicator">
+                <div class="rec-dot"></div>
+                <span class="rec-time" id="recTime">00:00</span>
+            </div>
+            <span class="rec-res" id="recResBadge">4K</span>
+        </div>
+
+        <div class="rec-bottom">
+            <button class="rec-ctrl-btn" onclick="adjustRecSpeed(-1)" title="Velocidade -">
+                <svg viewBox="0 0 24 24"><path d="M19 13H5v-2h14v2z"/></svg>
+            </button>
+            <div>
+                <div class="speed-display" id="recSpeedDisplay">5x</div>
+            </div>
+            <button class="rec-ctrl-btn" onclick="adjustRecSpeed(1)" title="Velocidade +">
+                <svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+            </button>
+            <button class="rec-ctrl-btn" id="tpToggleBtn" onclick="toggleTPVisibility()" title="Mostrar/Ocultar Teleprompter">
+                <svg viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1.002 1.002 0 000-1.41l-2.34-2.34a1.002 1.002 0 00-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>
+            </button>
+            <div>
+                <button class="rec-ctrl-btn rewind-btn" onclick="rewindText()" title="Voltar ao início do texto">
+                    <svg viewBox="0 0 24 24"><path d="M11 18V6l-8.5 6 8.5 6zm.5-6l8.5 6V6l-8.5 6z"/></svg>
+                </button>
+                <div class="tp-toggle-label">Reiniciar</div>
+            </div>
+            <button class="rec-ctrl-btn" onclick="adjustRecFont(-2)" title="Fonte -">
+                <svg viewBox="0 0 24 24"><path d="M9 4v3h5v12h3V7h5V4H9zm-6 8h3v7h3v-7h3V9H3v3z"/></svg>
+            </button>
+            <button class="rec-ctrl-btn" onclick="adjustRecFont(2)" title="Fonte +">
+                <svg viewBox="0 0 24 24"><path d="M9 4v3h5v12h3V7h5V4H9zm-6 8h3v7h3v-7h3V9H3v3z"/></svg>
+            </button>
+            <button class="rec-ctrl-btn stop-btn" onclick="stopRecording()" title="Parar gravação">
+                <svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1"/></svg>
+            </button>
+        </div>
+    </div>
+
+    <!-- Gallery -->
+    <div id="gallerySection">
+        <div class="gallery-title">Gravações Recentes</div>
+        <div class="gallery-list" id="galleryList"></div>
+    </div>
+
+    <div id="toast"></div>
+
+    <script>
+        // State
+        let cameraStream = null;
+        let mediaRecorder = null;
+        let recordedChunks = [];
+        let isRecording = false;
+        let recStartTime = null;
+        let recTimerInterval = null;
+        let scrollPos = 0;
+        let scrollSpeed = 5;
+        let fontSize = 32;
+        let tpVisible = true;
+        let scrollRAF = null;
+        let recordings = [];
+        let recCount = 0;
+        let panelExpanded = false;
+        let videoWidth = 1920;
+        let videoHeight = 1080;
+
+        // Elements
+        const permissionScreen = document.getElementById('permissionScreen');
+        const mainApp = document.getElementById('mainApp');
+        const mainCameraVideo = document.getElementById('mainCameraVideo');
+        const scriptInput = document.getElementById('scriptInput');
+        const charCount = document.getElementById('charCount');
+        const resBadge = document.getElementById('resBadge');
+        const countdownOverlay = document.getElementById('countdownOverlay');
+        const countdownNum = document.getElementById('countdownNum');
+        const recordingScreen = document.getElementById('recordingScreen');
+        const recVideo = document.getElementById('recVideo');
+        const tpScrollContent = document.getElementById('tpScrollContent');
+        const recTime = document.getElementById('recTime');
+        const recResBadge = document.getElementById('recResBadge');
+        const tpProgressFill = document.getElementById('tpProgressFill');
+        const galleryList = document.getElementById('galleryList');
+        const gallerySection = document.getElementById('gallerySection');
+
+        // Script input char count
+        scriptInput.addEventListener('input', () => {
+            const len = scriptInput.value.length;
+            charCount.textContent = len.toLocaleString('pt-BR') + ' caracteres';
+        });
+
+        // Camera
+        async function requestCamera() {
+            const errEl = document.getElementById('permError');
+            try {
+                // Request highest possible resolution (4K)
+                cameraStream = await navigator.mediaDevices.getUserMedia({
+                    video: {
+                        facingMode: 'user',
+                        width: { ideal: 3840 },
+                        height: { ideal: 2160 }
+                    },
+                    audio: {
+                        echoCancellation: false,
+                        noiseSuppression: false,
+                        autoGainControl: false
+                    }
+                });
+
+                // Get actual resolution
+                const track = cameraStream.getVideoTracks()[0];
+                const settings = track.getSettings();
+                videoWidth = settings.width || 1920;
+                videoHeight = settings.height || 1080;
+
+                mainCameraVideo.srcObject = cameraStream;
+                resBadge.textContent = `${videoWidth}×${videoHeight}`;
+                recResBadge.textContent = videoWidth >= 3840 ? '4K' : `${videoWidth}p`;
+
+                // Hide permission screen, show main app
+                permissionScreen.classList.add('hidden');
+                setTimeout(() => {
+                    permissionScreen.style.display = 'none';
+                    mainApp.classList.add('active');
+                    showToast('Câmera ativada — ' + videoWidth + '×' + videoHeight);
+                }, 500);
+
+            } catch (err) {
+                console.error(err);
+                errEl.textContent = 'Não foi possível acessar a câmera. Verifique as permissões do navegador.';
+                errEl.style.display = 'block';
+            }
+        }
+
+        // Panel toggle
+        function togglePanel() {
+            panelExpanded = !panelExpanded;
+            const panel = document.getElementById('textPanel');
+            if (panelExpanded) {
+                panel.classList.remove('collapsed');
+            } else {
+                panel.classList.add('collapsed');
+            }
+        }
+
+        // Speed & Font controls (main screen)
+        function adjustSpeed(delta) {
+            scrollSpeed = Math.max(1, Math.min(20, scrollSpeed + delta));
+            document.getElementById('speedVal').textContent = scrollSpeed;
+        }
+
+        function adjustFont(delta) {
+            fontSize = Math.max(18, Math.min(80, fontSize + delta));
+            document.getElementById('fontVal').textContent = fontSize;
+        }
+
+        // Countdown
+        function startCountdown() {
+            const text = scriptInput.value.trim();
+            if (!text) {
+                showToast('Digite ou cole o texto do roteiro antes de gravar.');
+                return;
+            }
+
+            // Hide text panel
+            document.getElementById('textPanel').classList.add('collapsed');
+            panelExpanded = false;
+
+            // Show countdown
+            countdownOverlay.classList.add('active');
+            let count = 5;
+            countdownNum.textContent = count;
+
+            const countInterval = setInterval(() => {
+                count--;
+                if (count > 0) {
+                    countdownNum.textContent = count;
+                    // Re-trigger animation
+                    countdownNum.style.animation = 'none';
+                    countdownNum.offsetHeight; // force reflow
+                    countdownNum.style.animation = 'countPop 1s ease-out';
+                } else {
+                    clearInterval(countInterval);
+                    countdownOverlay.classList.remove('active');
+                    beginRecording();
+                }
+            }, 1000);
+        }
+
+        // Begin Recording
+        function beginRecording() {
+            isRecording = true;
+            recordedChunks = [];
+
+            // Setup recording video
+            recVideo.srcObject = cameraStream;
+
+            // Setup teleprompter text
+            const text = scriptInput.value.trim();
+            const paragraphs = text.split('\n');
+            tpScrollContent.innerHTML = paragraphs
+                .map(p => p.trim() ? `<p>${p}</p>` : '')
+                .join('');
+            tpScrollContent.style.fontSize = fontSize + 'px';
+
+            // Reset scroll
+            scrollPos = 0;
+            tpScrollContent.style.transform = `translateY(0px)`;
+            tpProgressFill.style.width = '0%';
+            tpVisible = true;
+            tpScrollContent.style.opacity = '1';
+
+            // Show recording screen
+            recordingScreen.classList.add('active');
+
+            // Start media recorder with highest quality
+            startMediaRecorder();
+
+            // Start scroll
+            startScroll();
+
+            // Start timer
+            recStartTime = Date.now();
+            recTimerInterval = setInterval(updateRecTimer, 1000);
+
+            showToast('Gravação iniciada!');
+        }
+
+        function startMediaRecorder() {
+            // Determine best mimeType
+            let mimeType = '';
+            const types = [
+                'video/webm;codecs=h264',
+                'video/webm;codecs=vp9,opus',
+                'video/webm;codecs=vp8,opus',
+                'video/webm',
+                'video/mp4'
+            ];
+            for (const t of types) {
+                if (MediaRecorder.isTypeSupported(t)) {
+                    mimeType = t;
+                    break;
+                }
+            }
+
+            const options = {
+                videoBitsPerSecond: 50000000, // 50 Mbps for high quality
+                audioBitsPerSecond: 320000,    // 320 kbps audio
+            };
+            if (mimeType) options.mimeType = mimeType;
+
+            try {
+                mediaRecorder = new MediaRecorder(cameraStream, options);
+            } catch (e) {
+                try {
+                    mediaRecorder = new MediaRecorder(cameraStream, {
+                        videoBitsPerSecond: 50000000,
+                        audioBitsPerSecond: 320000
+                    });
+                } catch (e2) {
+                    mediaRecorder = new MediaRecorder(cameraStream);
+                }
+            }
+
+            mediaRecorder.ondataavailable = (e) => {
+                if (e.data && e.data.size > 0) {
+                    recordedChunks.push(e.data);
+                }
+            };
+
+            mediaRecorder.onstop = () => {
+                const blob = new Blob(recordedChunks, { type: mediaRecorder.mimeType || 'video/webm' });
+                const url = URL.createObjectURL(blob);
+                recCount++;
+
+                recordings.unshift({
+                    id: recCount,
+                    url: url,
+                    blob: blob,
+                    duration: document.getElementById('recTime').textContent,
+                    resolution: recResBadge.textContent,
+                    timestamp: new Date().toLocaleString('pt-BR')
+                });
+
+                renderGallery();
+                showToast(`Gravação #${recCount} salva — ${recordings[0].duration}`);
+            };
+
+            // Collect data every 100ms for best quality
+            mediaRecorder.start(100);
+        }
+
+        // Scroll
+        function startScroll() {
+            if (scrollRAF) cancelAnimationFrame(scrollRAF);
+
+            function step() {
+                scrollPos += scrollSpeed * 0.4;
+                const totalH = tpScrollContent.scrollHeight;
+                const viewH = window.innerHeight;
+                const maxScroll = totalH - viewH;
+
+                if (maxScroll > 0) {
+                    const pct = Math.min(scrollPos / maxScroll * 100, 100);
+                    tpProgressFill.style.width = pct + '%';
+                } else {
+                    tpProgressFill.style.width = '100%';
+                }
+
+                tpScrollContent.style.transform = `translateY(${-scrollPos}px)`;
+                scrollRAF = requestAnimationFrame(step);
+            }
+
+            scrollRAF = requestAnimationFrame(step);
+        }
+
+        function updateRecTimer() {
+            const elapsed = Math.floor((Date.now() - recStartTime) / 1000);
+            const min = String(Math.floor(elapsed / 60)).padStart(2, '0');
+            const sec = String(elapsed % 60).padStart(2, '0');
+            recTime.textContent = `${min}:${sec}`;
+        }
+
+        // Recording controls
+        function adjustRecSpeed(delta) {
+            scrollSpeed = Math.max(1, Math.min(20, scrollSpeed + delta));
+            document.getElementById('recSpeedDisplay').textContent = scrollSpeed + 'x';
+        }
+
+        function adjustRecFont(delta) {
+            fontSize = Math.max(18, Math.min(80, fontSize + delta));
+            tpScrollContent.style.fontSize = fontSize + 'px';
+        }
+
+        function rewindText() {
+            scrollPos = 0;
+            tpScrollContent.style.transform = `translateY(0px)`;
+            tpProgressFill.style.width = '0%';
+            showToast('Texto reiniciado');
+        }
+
+        function toggleTPVisibility() {
+            tpVisible = !tpVisible;
+            tpScrollContent.style.opacity = tpVisible ? '1' : '0';
+            document.querySelector('.tp-guide').style.opacity = tpVisible ? '1' : '0';
+            document.querySelector('.tp-progress').style.opacity = tpVisible ? '1' : '0';
+        }
+
+        function stopRecording() {
+            isRecording = false;
+
+            if (scrollRAF) cancelAnimationFrame(scrollRAF);
+            if (recTimerInterval) clearInterval(recTimerInterval);
+
+            if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+                mediaRecorder.stop();
+            }
+
+            recordingScreen.classList.remove('active');
+            recVideo.srcObject = null;
+
+            // Show text panel again
+            const panel = document.getElementById('textPanel');
+            panel.classList.remove('collapsed');
+            panelExpanded = true;
+
+            // Reset timer display
+            recTime.textContent = '00:00';
+        }
+
+        // Gallery
+        function renderGallery() {
+            if (recordings.length === 0) {
+                gallerySection.classList.remove('active');
+                return;
+            }
+
+            gallerySection.classList.add('active');
+            galleryList.innerHTML = recordings.map(rec => `
+                <div class="gallery-item">
+                    <video src="${rec.url}" preload="metadata" playsinline></video>
+                    <div class="gallery-item-info">
+                        <div>
+                            <span>#${rec.id} — ${rec.duration}</span>
+                            <br><span style="color:var(--text-dim);font-size:11px;">${rec.resolution}</span>
+                        </div>
+                        <button class="gallery-dl-btn" onclick="downloadRec(${rec.id})" title="Baixar">
+                            <svg viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg>
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function downloadRec(id) {
+            const rec = recordings.find(r => r.id === id);
+            if (!rec) return;
+
+            const ext = (rec.blob.type && rec.blob.type.includes('mp4')) ? 'mp4' : 'webm';
+            const a = document.createElement('a');
+            a.href = rec.url;
+            a.download = `teleprompter-studio-${rec.id}.${ext}`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            showToast('Download iniciado!');
+        }
+
+        // Toast
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            toast.textContent = msg;
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 3000);
+        }
+
+        // Keyboard shortcuts
+        document.addEventListener('keydown', (e) => {
+            if (!isRecording) return;
+
+            switch (e.key) {
+                case ' ':
+                    e.preventDefault();
+                    // Toggle pause scroll
+                    if (scrollRAF) {
+                        cancelAnimationFrame(scrollRAF);
+                        scrollRAF = null;
+                        showToast('Texto pausado');
+                    } else {
+                        startScroll();
+                        showToast('Texto continuando');
+                    }
+                    break;
+                case 'ArrowUp':
+                    e.preventDefault();
+                    adjustRecSpeed(1);
+                    break;
+                case 'ArrowDown':
+                    e.preventDefault();
+                    adjustRecSpeed(-1);
+                    break;
+                case 'ArrowRight':
+                    e.preventDefault();
+                    adjustRecFont(2);
+                    break;
+                case 'ArrowLeft':
+                    e.preventDefault();
+                    adjustRecFont(-2);
+                    break;
+                case 'Home':
+                    e.preventDefault();
+                    rewindText();
+                    break;
+                case 't':
+                case 'T':
+                    toggleTPVisibility();
+                    break;
+                case 'Escape':
+                    stopRecording();
+                    break;
+            }
+        });
+    </script>
+</body>
+</html>
+
